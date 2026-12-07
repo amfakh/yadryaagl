@@ -1,14 +1,15 @@
-# yaagl-pp-fixer
+# yaagl-pp-extender
 
-Fixes and extras for Petit Planet on macOS through
+Extend your PP with this repo. It has fixes and extras for Petit Planet on macOS through
 [yaagl](https://github.com/yaagl/yet-another-anime-game-launcher) ("Yaagl PP OS").
 
-- [`yadryaagl/`](yadryaagl): Discord presence while the game runs (yet another Discord RPC for
-  yet another anime game launcher).
-- [`fullscreen-fix/`](fullscreen-fix): keeps hot corners from firing while the game is borderless
-  fullscreen, see [Fullscreen fix](#fullscreen-fix-hot-corners-fire-in-game).
-- [`photo-upload-fix/`](photo-upload-fix): a patch for yaagl's ARM64 Wine so photo uploads and favorites stop
-  failing, see [Wine fix](#wine-fix-photo-upload-fails-gagal-mengunggah-foto).
+- [`yadryaagl/`](yadryaagl) shows Discord presence while the game runs. The name is short for yet
+  another Discord RPC for yet another anime game launcher.
+- [`fullscreen-fix/`](fullscreen-fix) stops [hot corners from firing](#fullscreen-fix-hot-corners-fire-in-game)
+  while the game is borderless fullscreen.
+- [`photo-upload-fix/`](photo-upload-fix) patches yaagl's ARM64 Wine so
+  [photo uploads and favorites](#wine-fix-photo-upload-fails-gagal-mengunggah-foto) stop failing.
+- [`photo-backup/`](photo-backup) [exports your in-game photos](#photo-backup) as image files.
 
 ## Install everything
 
@@ -18,26 +19,25 @@ With the game closed:
 ./install.sh
 ```
 
-`./install.sh capture` picks the other [fullscreen fix mode](#fullscreen-fix-hot-corners-fire-in-game).
-Each part also installs on its own, as described below.
+Use `./install.sh capture` for the other [fullscreen fix mode](#fullscreen-fix-hot-corners-fire-in-game).
+You can also install each part on its own.
 
 ## yadryaagl: Discord presence
 
-A small macOS daemon that shows **Playing Petit Planet** on Discord while the game runs through
-[yaagl](https://github.com/yaagl/yet-another-anime-game-launcher) (Wine). yaagl itself has no Discord
-support, and a Wine game cannot reach Discord on macOS on its own: the game talks to the Windows
-named pipe `\\.\pipe\discord-ipc-N`, while Discord for Mac listens on a Unix socket.
+yaagl has no Discord support, and a Wine game cannot reach Discord on macOS by itself: the game
+talks to the Windows named pipe `\\.\pipe\discord-ipc-N`, while Discord for Mac listens on a Unix
+socket. This small macOS daemon fills the gap and shows **Playing Petit Planet** while the game runs.
 
 ### What it does
 
-- **Basic presence.** While `PetitPlanet.exe` runs, it publishes a "Playing" activity with elapsed
-  time, using Petit Planet's application ID from Discord's public game catalog.
-- **Rich Presence pass-through.** It runs a small Windows helper (`discord-bridge.exe`) inside the
-  game's Wine prefix. The helper creates `discord-ipc-0` to `discord-ipc-9` and relays the frames to
-  Discord's Unix socket. If the game publishes its own presence, that replaces the basic one.
+- While `PetitPlanet.exe` runs, it publishes a basic "Playing" activity with elapsed time, using
+  Petit Planet's application ID from Discord's public game catalog.
+- It also runs a small Windows helper (`discord-bridge.exe`) inside the game's Wine prefix. The
+  helper creates `discord-ipc-0` to `discord-ipc-9` and relays the frames to Discord's Unix socket,
+  so if the game publishes its own Rich Presence, that replaces the basic one.
 
-The presence needs no yaagl patch, no Wine patch, no DLL injection and no Discord account token.
-The Wine fix below is separate and optional.
+The presence works without patching yaagl or Wine, injecting a DLL or using your Discord account
+token. The Wine fix further down is separate and optional.
 
 ### How it works
 
@@ -60,7 +60,7 @@ Needs only `clang` (Xcode command line tools). Discord for Mac must be running.
 ./yadryaagl/install.sh
 ```
 
-This builds a universal binary, copies it with `discord-bridge.exe` to
+The script builds a universal binary, copies it with `discord-bridge.exe` to
 `~/Library/Application Support/yadryaagl/`, and loads the LaunchAgent `com.amfakh.yadryaagl`
 (starts at login).
 
@@ -77,15 +77,15 @@ rm -r ~/Library/Application\ Support/yadryaagl
 ### Limitations
 
 - Only Petit Planet. The game is the `GAME_EXE` and `GAME_APP_ID` constants in `yadryaagl/yadryaagl.c`.
-- It does not care how the game was started. Anything with `PetitPlanet.exe` under a `wineserver` of
-  your user is picked up.
+- How you start the game does not matter. The daemon picks up any `PetitPlanet.exe` running under
+  one of your user's `wineserver` processes.
 - Petit Planet uses the Discord Social SDK and may never open the pipe, in which case only the basic
   presence shows.
 - Discord's Activity Privacy settings still decide who sees the activity.
 - Discord Quests ("Play Petit Planet for 15 minutes") do not progress. They rely on Discord's own
   game detection, which lists Petit Planet only as `petitplanet.exe` on Windows, so a presence sent
-  over RPC does not count. Activity badges were not seen with it either. The Windows Discord client
-  installed in the Wine prefix only shows a blank window.
+  over RPC does not count. No activity badges showed up with it either. Installing the Windows
+  Discord client in the Wine prefix does not help, because it only shows a blank window.
 
 ## Wine fix: photo upload fails ("Gagal mengunggah foto")
 
@@ -106,11 +106,13 @@ It needs `python3` and `codesign` (Xcode command line tools):
 ./photo-upload-fix/fix-ntdll-iosb.py
 ```
 
-The patch takes effect the next time the game starts. It patches `~/Library/Application Support/Yaagl PP OS/wine/lib/wine/aarch64-unix/ntdll.so` (or the
-path given as the first argument), keeps the original as `ntdll.so.orig` and re-signs the file ad
-hoc. Run it again after yaagl installs or updates Wine; it says so when the file is already patched,
-and stops without writing when the build does not have the expected code. To undo, move
-`ntdll.so.orig` back over `ntdll.so`.
+The script patches `~/Library/Application Support/Yaagl PP OS/wine/lib/wine/aarch64-unix/ntdll.so`,
+or the path you give as the first argument. It keeps the original as `ntdll.so.orig` and re-signs the
+file ad hoc. The patch takes effect the next time the game starts.
+
+Run it again after yaagl installs or updates Wine. It tells you if the file is already patched, and
+stops without writing if the build does not have the expected code. To undo, move `ntdll.so.orig`
+back over `ntdll.so`.
 
 ## Fullscreen fix: hot corners fire in game
 
@@ -124,6 +126,23 @@ corner. Pick one mode, with the game closed. Run the script again to switch.
 
 `./fullscreen-fix/fullscreen-fix.sh uninstall` removes either one.
 
+## Photo backup
+
+Saves your photos at full size, so you don't have to download them one by one in game. Needs
+`python3`:
+
+```sh
+./photo-backup/backup-photos.py ~/Pictures/PetitPlanet
+```
+
+Files are named and dated by capture time. Running it again rewrites the same files and adds new
+ones. The game folder comes from yaagl's settings; pass another one as the second argument.
+
+The photos come from `PhotoAlbum/` (plain PNG) and `PetitPlanet_Data/Persistent/PhData/<uid>/` in
+the game folder. The second one is a cache, XORed with the UID as 4 little-endian bytes, so a photo
+this install never loaded is not there. The export skips the other cached images (`XhsPostData`,
+`PhotoWallPostData`, `PhDataLLm`).
+
 ## Files
 
 | File | Purpose |
@@ -135,6 +154,7 @@ corner. Pick one mode, with the game closed. Run the script again to switch.
 | `yadryaagl/build.sh`, `yadryaagl/install.sh` | Build, and install as a LaunchAgent |
 | `fullscreen-fix/fullscreen-fix.sh` | Hot corner fix, with its own LaunchAgent |
 | `photo-upload-fix/fix-ntdll-iosb.py` | Patch for yaagl's ARM64 Wine |
+| `photo-backup/backup-photos.py` | Photo export |
 
 `bridge.c` is the Wine-side Discord IPC bridge from [Highball](https://github.com/amfakh/highball), unchanged. Its
 environment variables keep the `HIGHBALL_DISCORD_*` names.

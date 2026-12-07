@@ -5,7 +5,7 @@ set -euo pipefail
 
 label="com.amfakh.yaagl-fullscreen-fix"
 plist="$HOME/Library/LaunchAgents/$label.plist"
-dest="$HOME/Library/Application Support/yaagl-pp-fixer"
+dest="$HOME/Library/Application Support/yaagl-pp-extender"
 saved="$dest/hotcorners.saved" # the user's hot corner modifiers; exists while they are changed
 reg="$HOME/Library/Application Support/Yaagl PP OS/wineprefix/user.reg"
 
