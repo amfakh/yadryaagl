@@ -3,10 +3,23 @@
 Fixes and extras for Petit Planet on macOS through
 [yaagl](https://github.com/yaagl/yet-another-anime-game-launcher) ("Yaagl PP OS").
 
-- **yadryaagl**: Discord presence while the game runs (yet another Discord RPC for yet another
-  anime game launcher).
-- **fix-ntdll-iosb.py**: a patch for yaagl's ARM64 Wine so photo uploads and favorites stop failing,
-  see [Wine fix](#wine-fix-photo-upload-fails-gagal-mengunggah-foto).
+- [`yadryaagl/`](yadryaagl): Discord presence while the game runs (yet another Discord RPC for
+  yet another anime game launcher).
+- [`fullscreen-fix/`](fullscreen-fix): keeps hot corners from firing while the game is borderless
+  fullscreen, see [Fullscreen fix](#fullscreen-fix-hot-corners-fire-in-game).
+- [`photo-upload-fix/`](photo-upload-fix): a patch for yaagl's ARM64 Wine so photo uploads and favorites stop
+  failing, see [Wine fix](#wine-fix-photo-upload-fails-gagal-mengunggah-foto).
+
+## Install everything
+
+With the game closed:
+
+```sh
+./install.sh
+```
+
+`./install.sh capture` picks the other [fullscreen fix mode](#fullscreen-fix-hot-corners-fire-in-game).
+Each part also installs on its own, as described below.
 
 ## yadryaagl: Discord presence
 
@@ -44,7 +57,7 @@ The Wine fix below is separate and optional.
 Needs only `clang` (Xcode command line tools). Discord for Mac must be running.
 
 ```sh
-./install.sh
+./yadryaagl/install.sh
 ```
 
 This builds a universal binary, copies it with `discord-bridge.exe` to
@@ -63,7 +76,7 @@ rm -r ~/Library/Application\ Support/yadryaagl
 
 ### Limitations
 
-- Only Petit Planet. The game is the `GAME_EXE` and `GAME_APP_ID` constants in `yadryaagl.c`.
+- Only Petit Planet. The game is the `GAME_EXE` and `GAME_APP_ID` constants in `yadryaagl/yadryaagl.c`.
 - It does not care how the game was started. Anything with `PetitPlanet.exe` under a `wineserver` of
   your user is picked up.
 - Petit Planet uses the Discord Social SDK and may never open the pipe, in which case only the basic
@@ -86,7 +99,7 @@ handler, where Wine cannot handle the fault, so it kills the thread that does th
 It needs `python3` and `codesign` (Xcode command line tools):
 
 ```sh
-./fix-ntdll-iosb.py
+./photo-upload-fix/fix-ntdll-iosb.py
 ```
 
 The patch takes effect the next time the game starts. It patches `~/Library/Application Support/Yaagl PP OS/wine/lib/wine/aarch64-unix/ntdll.so` (or the
@@ -95,15 +108,29 @@ hoc. Run it again after yaagl installs or updates Wine; it says so when the file
 and stops without writing when the build does not have the expected code. To undo, move
 `ntdll.so.orig` back over `ntdll.so`.
 
+## Fullscreen fix: hot corners fire in game
+
+The game runs borderless fullscreen, so moving the cursor into a screen corner fires the macOS hot
+corner. Pick one mode, with the game closed. Run the script again to switch.
+
+| Command | How it works | Overlays from other apps (screenshot tools, picture-in-picture) |
+|---|---|---|
+| `./fullscreen-fix/fullscreen-fix.sh` or `./fullscreen-fix/fullscreen-fix.sh corners` | A LaunchAgent makes hot corners need Command while the game runs, then puts the previous modifiers back. The Dock restarts on each change | Show |
+| `./fullscreen-fix/fullscreen-fix.sh capture` | Wine captures the display (`CaptureDisplaysForFullscreen` in the prefix's `user.reg`) | Do not show |
+
+`./fullscreen-fix/fullscreen-fix.sh uninstall` removes either one.
+
 ## Files
 
 | File | Purpose |
 |---|---|
-| `yadryaagl.c` | Watcher, relay and basic presence in one binary |
-| `bridge.c` | Source of the Windows helper |
-| `discord-bridge.exe` | Prebuilt helper (mingw-w64, built from `bridge.c`) |
-| `build.sh`, `install.sh` | Build, and install as a LaunchAgent |
-| `fix-ntdll-iosb.py` | Optional patch for yaagl's ARM64 Wine, see above |
+| `install.sh` | Install everything |
+| `yadryaagl/yadryaagl.c` | Watcher, relay and basic presence in one binary |
+| `yadryaagl/bridge.c` | Source of the Windows helper |
+| `yadryaagl/discord-bridge.exe` | Prebuilt helper (mingw-w64, built from `bridge.c`) |
+| `yadryaagl/build.sh`, `yadryaagl/install.sh` | Build, and install as a LaunchAgent |
+| `fullscreen-fix/fullscreen-fix.sh` | Hot corner fix, with its own LaunchAgent |
+| `photo-upload-fix/fix-ntdll-iosb.py` | Patch for yaagl's ARM64 Wine |
 
 `bridge.c` is the Wine-side Discord IPC bridge from [Highball](https://github.com/amfakh/highball), unchanged. Its
 environment variables keep the `HIGHBALL_DISCORD_*` names.
