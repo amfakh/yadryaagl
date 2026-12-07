@@ -7,6 +7,8 @@ Extend your PP with this repo. It has fixes and extras for Petit Planet on macOS
   another Discord RPC for yet another anime game launcher.
 - [`fullscreen-fix/`](fullscreen-fix) stops [hot corners from firing](#fullscreen-fix-hot-corners-fire-in-game)
   while the game is borderless fullscreen.
+- [`borderless-window/`](borderless-window) [takes the title bar off](#borderless-window) the game's
+  Windowed mode.
 - [`photo-upload-fix/`](photo-upload-fix) patches yaagl's ARM64 Wine so
   [photo uploads and favorites](#wine-fix-photo-upload-fails-gagal-mengunggah-foto) stop failing.
 - [`photo-backup/`](photo-backup) [exports your in-game photos](#photo-backup) as image files.
@@ -126,6 +128,35 @@ corner. Pick one mode, with the game closed. Run the script again to switch.
 
 `./fullscreen-fix/fullscreen-fix.sh uninstall` removes either one.
 
+## Borderless window
+
+In Windowed mode the game has a macOS title bar. In the fullscreen modes it covers the whole
+screen, and Wine then keeps it above every other app, so picture-in-picture windows stay hidden.
+yaagl has no way to pass Unity's `-popupwindow` argument, so `borderless.exe` does the same from
+inside Wine: when the game window has a title bar, it removes it and fits the window to the screen
+minus the menu bar and the Dock.
+
+Set **Mode Tampilan** to **Windowed** in the game's graphics settings, then install with the game
+closed:
+
+```sh
+./borderless-window/install.sh
+```
+
+The script copies `borderless.exe` into the prefix and registers it under
+`HKLM\Software\Microsoft\Windows\CurrentVersion\RunServices`, so Wine starts it with every
+session of the prefix. It quits as soon as neither the game nor `steam.exe` or `cmd.exe` runs, so
+yaagl's waits for the Wine server are not held up. `./borderless-window/install.sh uninstall`
+removes it.
+
+The window still touches the bottom corners of the screen, so keep the
+[fullscreen fix](#fullscreen-fix-hot-corners-fire-in-game) in `corners` mode against hot corners.
+To rebuild the helper, install `mingw-w64` with Homebrew and run:
+
+```sh
+x86_64-w64-mingw32-gcc -O2 -municode -mwindows -s -o borderless-window/borderless.exe borderless-window/borderless.c
+```
+
 ## Photo backup
 
 Saves your photos at full size, so you don't have to download them one by one in game. Needs
@@ -137,6 +168,10 @@ Saves your photos at full size, so you don't have to download them one by one in
 
 Files are named and dated by capture time. Running it again rewrites the same files and adds new
 ones. The game folder comes from yaagl's settings; pass another one as the second argument.
+
+JPEGs go to a `shared/` subfolder. This is a guess from the file shape: your own shots are PNG, while
+the cached JPEGs look like downloaded uploads. Photos the game takes by itself are PNG with nothing
+to tell them apart, so they stay with yours.
 
 The photos come from `PhotoAlbum/` (plain PNG) and `PetitPlanet_Data/Persistent/PhData/<uid>/` in
 the game folder. The second one is a cache, XORed with the UID as 4 little-endian bytes, so a photo
@@ -153,6 +188,8 @@ this install never loaded is not there. The export skips the other cached images
 | `yadryaagl/discord-bridge.exe` | Prebuilt helper (mingw-w64, built from `bridge.c`) |
 | `yadryaagl/build.sh`, `yadryaagl/install.sh` | Build, and install as a LaunchAgent |
 | `fullscreen-fix/fullscreen-fix.sh` | Hot corner fix, with its own LaunchAgent |
+| `borderless-window/borderless.c`, `borderless.exe` | Source and prebuilt borderless helper |
+| `borderless-window/install.sh` | Register the helper in the Wine prefix |
 | `photo-upload-fix/fix-ntdll-iosb.py` | Patch for yaagl's ARM64 Wine |
 | `photo-backup/backup-photos.py` | Photo export |
 

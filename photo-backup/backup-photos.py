@@ -5,6 +5,9 @@ Takes the PNGs in the game's PhotoAlbum folder and the photo cache in
 PetitPlanet_Data/Persistent/PhData/<uid>/. A cached photo (<ms timestamp>.cache) is XORed with
 the 4-byte little-endian UID of its folder.
 
+JPEGs go to <out_dir>/shared/: the game's own shots are PNG, and the cached JPEGs look like
+downloaded uploads.
+
 Usage: ./backup-photos.py <out_dir> [game_dir]
 
 game_dir defaults to the one yaagl has installed the game into.
@@ -33,7 +36,10 @@ def decrypt(src: Path) -> bytes:
 def save(out: Path, stem: str, data: bytes) -> None:
     """Write one photo named and timestamped by its capture time (milliseconds since 1970)."""
     taken = int(stem) / 1000
-    ext = "png" if data.startswith(b"\x89PNG") else "jpg"
+    ext = "png"
+    if not data.startswith(b"\x89PNG"):
+        ext, out = "jpg", out / "shared"
+        out.mkdir(exist_ok=True)
     dst = out / f"{datetime.datetime.fromtimestamp(taken):%Y-%m-%d_%H-%M-%S}_{stem}.{ext}"
     dst.write_bytes(data)
     os.utime(dst, (taken, taken))
