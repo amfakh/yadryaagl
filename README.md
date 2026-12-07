@@ -1,13 +1,21 @@
-# yadryaagl
+# yaagl-pp-fixer
 
-Yet another Discord RPC for Yet another anime game launcher.
+Fixes and extras for Petit Planet on macOS through
+[yaagl](https://github.com/yaagl/yet-another-anime-game-launcher) ("Yaagl PP OS").
+
+- **yadryaagl**: Discord presence while the game runs (yet another Discord RPC for yet another
+  anime game launcher).
+- **fix-ntdll-iosb.py**: a patch for yaagl's ARM64 Wine so photo uploads and favorites stop failing,
+  see [Wine fix](#wine-fix-photo-upload-fails-gagal-mengunggah-foto).
+
+## yadryaagl: Discord presence
 
 A small macOS daemon that shows **Playing Petit Planet** on Discord while the game runs through
 [yaagl](https://github.com/yaagl/yet-another-anime-game-launcher) (Wine). yaagl itself has no Discord
 support, and a Wine game cannot reach Discord on macOS on its own: the game talks to the Windows
 named pipe `\\.\pipe\discord-ipc-N`, while Discord for Mac listens on a Unix socket.
 
-## What it does
+### What it does
 
 - **Basic presence.** While `PetitPlanet.exe` runs, it publishes a "Playing" activity with elapsed
   time, using Petit Planet's application ID from Discord's public game catalog.
@@ -15,9 +23,10 @@ named pipe `\\.\pipe\discord-ipc-N`, while Discord for Mac listens on a Unix soc
   game's Wine prefix. The helper creates `discord-ipc-0` to `discord-ipc-9` and relays the frames to
   Discord's Unix socket. If the game publishes its own presence, that replaces the basic one.
 
-No yaagl patch, no Wine patch, no DLL injection, no Discord account token.
+The presence needs no yaagl patch, no Wine patch, no DLL injection and no Discord account token.
+The Wine fix below is separate and optional.
 
-## How it works
+### How it works
 
 1. Every 2 seconds the daemon looks for a process whose command line ends in `PetitPlanet.exe`.
 2. It finds the `wineserver` that serves that process (they share a Unix socket pair). The wineserver
@@ -30,7 +39,7 @@ No yaagl patch, no Wine patch, no DLL injection, no Discord account token.
 5. When the game exits, the helper is stopped. A live helper would keep the prefix's wineserver
    running and yaagl would wait on it forever.
 
-## Install
+### Install
 
 Needs only `clang` (Xcode command line tools). Discord for Mac must be running.
 
@@ -52,7 +61,7 @@ rm ~/Library/LaunchAgents/com.amfakh.yadryaagl.plist
 rm -r ~/Library/Application\ Support/yadryaagl
 ```
 
-## Limitations
+### Limitations
 
 - Only Petit Planet. The game is the `GAME_EXE` and `GAME_APP_ID` constants in `yadryaagl.c`.
 - It does not care how the game was started. Anything with `PetitPlanet.exe` under a `wineserver` of
@@ -60,6 +69,31 @@ rm -r ~/Library/Application\ Support/yadryaagl
 - Petit Planet uses the Discord Social SDK and may never open the pipe, in which case only the basic
   presence shows.
 - Discord's Activity Privacy settings still decide who sees the activity.
+
+## Wine fix: photo upload fails ("Gagal mengunggah foto")
+
+With yaagl's ARM64 Wine (`wine-11.22-alpha-1-arm64`), posting a photo to the in-game SNS or saving
+a favorite fails now and then, and keeps failing until the game restarts. The game log then has:
+
+```
+err:virtual:virtual_setup_exception nested exception on signal stack addr ...
+```
+
+Wine writes the async I/O status with `stlr`, which raises an alignment fault on Apple Silicon when
+the game's `IO_STATUS_BLOCK` is unaligned. On ARM64EC that write can run inside the suspend signal
+handler, where Wine cannot handle the fault, so it kills the thread that does the upload.
+`fix-ntdll-iosb.py` patches Wine's `ntdll.so` to use a barrier and a plain store there instead.
+It needs `python3` and `codesign` (Xcode command line tools):
+
+```sh
+./fix-ntdll-iosb.py
+```
+
+The patch takes effect the next time the game starts. It patches `~/Library/Application Support/Yaagl PP OS/wine/lib/wine/aarch64-unix/ntdll.so` (or the
+path given as the first argument), keeps the original as `ntdll.so.orig` and re-signs the file ad
+hoc. Run it again after yaagl installs or updates Wine; it says so when the file is already patched,
+and stops without writing when the build does not have the expected code. To undo, move
+`ntdll.so.orig` back over `ntdll.so`.
 
 ## Files
 
@@ -69,6 +103,7 @@ rm -r ~/Library/Application\ Support/yadryaagl
 | `bridge.c` | Source of the Windows helper |
 | `discord-bridge.exe` | Prebuilt helper (mingw-w64, built from `bridge.c`) |
 | `build.sh`, `install.sh` | Build, and install as a LaunchAgent |
+| `fix-ntdll-iosb.py` | Optional patch for yaagl's ARM64 Wine, see above |
 
 `bridge.c` is the Wine-side Discord IPC bridge from [Highball](https://github.com/amfakh/highball), unchanged. Its
 environment variables keep the `HIGHBALL_DISCORD_*` names.
