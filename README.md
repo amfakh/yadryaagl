@@ -82,6 +82,10 @@ rm -r ~/Library/Application\ Support/yadryaagl
 - Petit Planet uses the Discord Social SDK and may never open the pipe, in which case only the basic
   presence shows.
 - Discord's Activity Privacy settings still decide who sees the activity.
+- Discord Quests ("Play Petit Planet for 15 minutes") do not progress. They rely on Discord's own
+  game detection, which lists Petit Planet only as `petitplanet.exe` on Windows, so a presence sent
+  over RPC does not count. Activity badges were not seen with it either. The Windows Discord client
+  installed in the Wine prefix only shows a blank window.
 
 ## Wine fix: photo upload fails ("Gagal mengunggah foto")
 
